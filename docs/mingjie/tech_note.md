@@ -129,6 +129,78 @@ baseline中每个batch 256条样本，每条样本包含：
 - hyperparameter tuning
 - testing
 
-# logit
-$$p = \sigma(\text{logit}) = \frac{1}{1 + e^{-\text{logit}}}$$
+# logit 是模型输出的原始分数，经过 sigmoid 变成概率
 
+模型 forward(inputs) 返回一个张量：
+
+logits = model(inputs)   # shape = (256, 1), 其中256是 batch size
+
+所以你的问题答案是：模型输出的是 logit（一个实数），过 sigmoid 后是 0~1 的概率。本质上是一个"软"二分类输出，可以直接用作排序得分，也可以加阈值做硬判断。
+
+logit: 模型输出的原始分数，范围是 (-∞, +∞)，没有经过任何变换。
+probability: 经过 sigmoid 变换后的值，范围是 (0, 1)，表示预测为正类的概率。
+
+```
+# 评估（trainer.py:456）
+probs = torch.sigmoid(all_logits).numpy()    # (256,) 在 0~1 之间
+
+# 排序场景：直接拿概率做排序就行（不需要硬阈值）
+# 二分判断：通常 prob > 0.5 → 预测为正，但实际工业上阈值会调
+```
+
+# 损失函数：怎么衡量"预测得好不好"？
+
+baseline 提供了两种可选，由 --loss_type {bce, focal} 切换。默认是 BCE。
+
+## 方案 1（默认）：Binary Cross Entropy with Logits（BCE）
+数学公式：
+$$\mathcal{L}{\text{BCE}} = -\frac{1}{N} \sum{i=1}^{N} \Big[ y_i \log(p_i) + (1 - y_i) \log(1 - p_i) \Big]$$
+
+其中 $p_i = \sigma(\text{logit}_i)$。
+
+直觉解读：
+
+如果真实 $y=1$，那么 loss = $-\log(p)$。$p$ 越接近 1，loss 越小；$p$ 接近 0 时 loss 趋于 $+\infty$（"明明是正样本你却预测成负"会受到严厉惩罚）。
+如果真实 $y=0$，那么 loss = $-\log(1-p)$。同理对称。
+代码（trainer.py:418）：
+
+
+loss = F.binary_cross_entropy_with_logits(logits, label)
+
+## 方案 2（可选）：Focal Loss
+PCVR 的本质难题：正样本极少。比如 1000 个点击里只有 5 个真转化，其余 995 个都是负样本。
+
+普通 BCE 在这种情况下有两个问题：
+
+正负不平衡：模型可以靠"无脑预测全 0" 拿到 99.5% 的"准确率"，但毫无用处。
+简单样本主导梯度：那 995 个负样本里大部分模型已经"轻松分对"了（比如 p=0.01），但因为基数太大，它们仍然贡献了梯度的大部分。模型把精力浪费在了已经会的题上。
+Focal Loss（论文 1708.02002 何恺明 2017）的解决方案是在 BCE 上加两个修正系数：
+
+$$\mathcal{L}_{\text{Focal}} = -\alpha_t \cdot (1 - p_t)^\gamma \cdot \log(p_t)$$
+
+其中：
+
+$p_t = p$ 当 $y=1$，$p_t = 1-p$ 当 $y=0$（真类的预测概率）
+$\alpha_t = \alpha$ 当 $y=1$，$\alpha_t = 1-\alpha$ 当 $y=0$（类别平衡因子）
+$(1 - p_t)^\gamma$（难样本聚焦因子）
+两个修正各做什么：
+
+(1) $\alpha_t$ 处理类别不平衡：
+默认 α=0.1 ⇒ 正样本权重 0.1，负样本权重 0.9。等等？正样本本来就少，为啥还把它的权重压低？
+答：因为 PCVR 里负样本太多了，整体梯度被负样本压制；α 是用来反过来"压一下负样本贡献"——这里 baseline 选 0.1 实际上是经验调出来的，对应"重视负样本中的难样本"。具体值要根据你的数据正负比调。
+
+(2) $(1-p_t)^\gamma$ 处理难易样本：
+
+对于一个已经分对的样本（比如 $p_t = 0.95$），$(1-0.95)^2 = 0.0025$，loss 几乎被压到 0 → "你已经会了，下次别再算了"。
+对于一个分错的难样本（比如 $p_t = 0.1$），$(1-0.1)^2 = 0.81$，几乎不衰减 → "重点关照"。
+γ=2 是论文推荐的标准值。γ=0 时退化为加权 BCE。
+
+代码（utils.py:260-288）：
+
+
+p          = sigmoid(logits)
+bce        = BCEWithLogits(logits, targets, reduction='none')
+p_t        = p*y + (1-p)*(1-y)            # 真类概率
+focal_w    = (1 - p_t)**gamma             # 难样本权重
+alpha_t    = alpha*y + (1-alpha)*(1-y)    # 类别平衡权重
+loss       = (alpha_t * focal_w * bce).mean()
