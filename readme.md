@@ -1,1 +1,2 @@
-A repo for Tencent_AD_Algo_Competition
+- A repo for Tencent_AD_Algo_Competition
+- Experiment Log: https://docs.google.com/spreadsheets/d/1b5rW61si_EmfvenNPMOT2MAxjlm35DVz5sKaIOBqSeE/edit?usp=sharing
