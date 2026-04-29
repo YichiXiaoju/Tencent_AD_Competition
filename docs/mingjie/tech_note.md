@@ -204,3 +204,11 @@ p_t        = p*y + (1-p)*(1-y)            # 真类概率
 focal_w    = (1 - p_t)**gamma             # 难样本权重
 alpha_t    = alpha*y + (1-alpha)*(1-y)    # 类别平衡权重
 loss       = (alpha_t * focal_w * bce).mean()
+
+
+
+# Non Sequential Features
+- rankmixer:
+    - 学习若干个固定数量的 query token(如 --user_ns_tokens 5 --item_ns_tokens 2),每个 token 自动从所有特征聚合。忽略 ns_groups.json。
+- group	
+    - 按这个 ns_groups.json 的分组,每个分组合成 1 个 NS token。组数 = token 数。
