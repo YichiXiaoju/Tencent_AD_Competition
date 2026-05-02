@@ -62,4 +62,12 @@ UniRECBlock 给每个 NS token 配独立的 FFN（参数不共享），这是好
 
 我不太会。研究一下taiji平台。
 
+# 在Sequtional tokenizer之后，对 Seq_token 添加 RoPE 位置编码
 
+改一个参数 `use_rope=True`
+
+# 试一下semantic group tokenizer
+改shell 参数
+
+# 试一下混合 semanticGroup + RankMixerNSTokenizer
+在model中添加一个tokenizer，添加参数选项，改shell参数
