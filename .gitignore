@@ -107,3 +107,9 @@ dmypy.json
 # Local config
 *.local
 .env.local
+
+
+
+# parquet
+
+*.parquet
