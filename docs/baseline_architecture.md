@@ -127,103 +127,184 @@
 
 ## 3. NS Tokenizer
 
-NS = "Non-Sequence"，即把所有非序列特征压成 `M` 个 token。两种实现共存，由 `ns_tokenizer_type` 选择。
+NS = "Non-Sequence"，即把用户/物品的静态特征（无时间轴）压成 `M` 个 D 维 token，供后续 attention 处理。两种实现共存，由 `ns_tokenizer_type` 选择。
+
+### 前置概念：feature_specs 与 int_feats 的列布局
+
+每个 fid 对应一条 `(vocab_size, offset, length)` 描述：
+- `offset`：该 fid 在 `int_feats` 大向量里从第几列开始
+- `length`：占几列（单值特征=1，多值特征=允许的最大取值个数）
+- 值=0 表示 padding（没有该取值），所有 Embedding 都用 `padding_idx=0`
+
+**举例**：用户有 3 个 fid——性别（单值）、年龄段（单值）、兴趣标签（多值，最多 3 个）：
+
+```
+int_feats 列布局：[性别id | 年龄段id | 兴趣标签1 | 兴趣标签2 | 兴趣标签3]
+一行示例：        [  2    |    5    |    123   |    456   |     0    ]
+                                                              ↑ 0 = 没有第3个标签
+feature_specs = [(3, 0, 1), (10, 1, 1), (5000, 2, 3)]
+```
+
+---
 
 ### 3.1 GroupNSTokenizer  [`model.py:988-1067`](../code/TAAC_baseline/model.py#L988-L1067)
 
-每个 group 对应**一个** NS token。
+人工把 fid 划分成若干 group，**每个 group 对应一个 NS token**，token 数 = group 数。
 
-```
-int_feats (B, total_int_dim)
-    │
-    │ for each group g = [fid_0, fid_1, ...]:
-    │   for each fid in group:
-    │     length=1 → emb_layer(int_feats[:, offset]) → (B, E)
-    │     length>1 → emb_layer(int_feats[:, offset:offset+length])   # (B, length, E)
-    │              → mask=(vals!=0)删去0值 → masked_mean平均非零值 → (B, E)
-    │   cat all fid emb → (B, len(group)*E) 每组embed为一个长度E的向量，拼在一起。
-    │   Linear(len(group)*E → D) + LN → SiLU → unsqueeze(1) → (B, 1, D)
-    ▼
-tokens cat dim=1 → (B, num_groups, D)
-```
+**每个 group 的处理流程（以上面例子为例，把 fid 0+1 分一组，fid 2 单独一组）：**
 
-输出 `(B, num_user_ns, D)` 或 `(B, num_item_ns, D)`，其中 `num_user_ns = len(user_ns_groups)`。
+**第一组（性别 + 年龄段）：**
+- fid 0（单值）：`Embedding(4, E)[int_feats[:, 0]]` → `(B, E)`
+- fid 1（单值）：`Embedding(11, E)[int_feats[:, 1]]` → `(B, E)`
+- 两个 embedding 沿最后一维拼接 → `(B, 2E)`
+- `Linear(2E → D)` + `LN` + `SiLU` + `unsqueeze(1)` → `(B, 1, D)`，这是第一个 NS token
+
+**第二组（兴趣标签，多值）：**
+- fid 2（多值）：`Embedding(5001, E)[int_feats[:, 2:5]]` → `(B, 3, E)`
+- 做 masked mean：`mask = (vals != 0)`，对有效标签取平均 → `(B, E)`
+  - 例如 `[123, 456, 0]`：只对前两行求平均，忽略 padding 的 0
+- `Linear(E → D)` + `LN` + `SiLU` + `unsqueeze(1)` → `(B, 1, D)`，这是第二个 NS token
+
+**最终：** `cat([token_0, token_1], dim=1)` → `(B, 2, D)`
+
+输出 `(B, num_groups, D)`，其中 `num_groups = len(ns_groups)`。
+
+---
 
 ### 3.2 RankMixerNSTokenizer  [`model.py:1070-1189`](../code/TAAC_baseline/model.py#L1070-L1189)
 
-固定输出 `num_ns_tokens` 个 token（解耦于 group 数量）。
+**baseline 默认使用**。token 数量由超参 `num_ns_tokens` 自由设定，不受 group 数量约束。
 
-```
-int_feats (B, total_int_dim)
-    │
-    │ for each group, for each fid in group:
-    │   single → (B, E)；multi → masked_mean → (B, E)
-    │ cat all → (B, total_emb_dim)         # total_emb_dim = sum(len(g))*E
-    │
-    │ pad 右侧 0 到 (B, padded_total_dim)   # padded_total_dim = chunk_dim * num_ns_tokens
-    │ 平均 split 成 num_ns_tokens 段 (B, chunk_dim) 各一。指望接下来的 Linear 层能学会把不同 group 的信息混在一起，分布在不同 token 上。
-    │
-    │ for each chunk:
-    │   Linear(chunk_dim → D) + LN → SiLU → unsqueeze(1) → (B, 1, D)    # 一共有 num_ns_tokens 个 chunk
-    ▼
-cat dim=1 → (B, num_ns_tokens, D)
-```
+核心思路：把所有 fid 的 embedding 拼成一个大向量，然后等长切块，每块各自过独立 FFN 生成一个 token。
 
-baseline 默认走 `rankmixer`，并且 `user_ns_tokens=0/item_ns_tokens=0` 时 fallback 到 group 数。
+**以同样的 3 个 fid 为例，想输出 4 个 NS token：**
 
-### 3.3 Dense Token  [`model.py:1300-1312`, `1640-1647`](../code/TAAC_baseline/model.py#L1300-L1312)
+**第一步：所有 fid 依次 embedding（方式同 GroupNS），全部拼成一个大向量**
+- fid 0 → `(B, E)`，fid 1 → `(B, E)`，fid 2（多值 masked mean）→ `(B, E)`
+- `cat` → `(B, 3E)`，例如 E=64 则为 `(B, 192)`
+
+**第二步：右 pad 让总长整除 num_ns_tokens**
+- `192 / 4 = 48` 整除，无需 pad，仍为 `(B, 192)`
+
+**第三步：等长切成 4 段，每段过独立 FFN**
+- 切成 4 段，各 `(B, 48)`
+- 每段各自过 `Linear(48 → D)` + `LN` + `SiLU` → `(B, D)`
+  - 注意：4 个 FFN 参数**完全独立**（`nn.ModuleList` 里各自一套权重）
+  - 每个 FFN 自己学"从这段 embedding 里提取什么信息"
+
+**第四步：** `cat` → `(B, 4, D)`
+
+**设计意图**：`num_ns_tokens` 控制 NS 侧的表达粒度，切分虽然是盲切（不按语义），但后续 attention 可以对不同 token 差异化关注，FFN 也能学到一定的语义分布，同时避免了人工设计分组的麻烦。
+
+---
+
+### 3.3 Dense Token  [`model.py:1300-1312`](../code/TAAC_baseline/model.py#L1300-L1312)
+
+Dense 特征（float，如点击率、在线时长）直接线性投影，**不需要 Embedding 查表**：
 
 ```
 user_dense_feats (B, user_dense_dim)
-  → Linear(user_dense_dim → D) + LN # 直接过linear投到 D 维，和 int token 同维度，方便后续 concat
-  → SiLU → unsqueeze(1)
+  → Linear(user_dense_dim → D) + LN + SiLU
+  → unsqueeze(1)
   → (B, 1, D)
 ```
 
-item_dense 同理；`item_dense_dim==0` 时不创建该 token。
+baseline 中 `item_dense_dim=0`，item 侧没有 dense token。
 
-### 3.4 ns_tokens 拼接顺序
+---
+
+### 3.4 ns_tokens 最终拼接
 
 [`model.py:1640-1649`](../code/TAAC_baseline/model.py#L1640-L1649)：
 
 ```
 ns_tokens = cat([
-    user_ns,                # (B, num_user_ns, D)
-    user_dense_tok?,        # (B, 1, D) if has_user_dense
-    item_ns,                # (B, num_item_ns, D)
-    item_dense_tok?,        # (B, 1, D) if has_item_dense
-], dim=1) → (B, M, D)
+    user_ns,          # (B, num_user_ns, D)   ← user int 特征
+    user_dense_tok?,  # (B, 1, D)             ← user dense（若有）
+    item_ns,          # (B, num_item_ns, D)   ← item int 特征
+    item_dense_tok?,  # (B, 1, D)             ← item dense（若有）
+], dim=1)             # → (B, M, D)
 ```
+
+`M = num_user_ns + (1 if user_dense) + num_item_ns + (1 if item_dense)`，是整个模型里 NS 侧的 token 总数。
 
 ---
 
 ## 4. Sequence Embedding
 
-`PCVRHyFormer._embed_seq_domain` [`model.py:1544-1574`](../code/TAAC_baseline/model.py#L1544-L1574)。每个 domain 独立调用一次。
+`PCVRHyFormer._embed_seq_domain` [`model.py:1544-1574`](../code/TAAC_baseline/model.py#L1544-L1574)。每个 domain 独立调用，把行为序列的每个时间步变成一个 D 维 token。
+
+### 输入数据结构
+
+以"点击序列"domain 为例，假设有 3 个 side-info fid（广告id、广告类别、广告位置）：
 
 ```
-seq[domain]            (B, F_d, L_d)         # int64
-time_buckets[domain]   (B, L_d)              # int64
-    │
-    │ for i in 0..F_d-1:
-    │   if vocab_size_i ≤ 0 or skipped by emb_skip_threshold:
-    │     e_i = zeros(B, L_d, E)
-    │   else:
-    │     e_i = Embedding_i(seq[:, i, :])       # (B, L_d, E)，padding_idx=0
-    │   if is_id_i (vocab_size_i > seq_id_threshold) and training:
-    │     e_i = Dropout(2*dropout_rate)(e_i)    # ID 列额外 dropout
-    │
-    │ cat e_0..e_{F_d-1} along last dim  → (B, L_d, F_d * E)
-    │ Linear(F_d*E → D) + LN → GELU      → (B, L_d, D)   # token_emb
-    │
-    │ if num_time_buckets > 0:
-    │   token_emb += time_embedding(time_buckets)         # (B, L_d, D)
-    ▼
-seq_tokens_list[i] : (B, L_d, D)
-key_padding_mask   : (B, L_d)   # True=padding；由 _make_padding_mask 从 seq_lens 生成
+seq_data["click"]      形状 (B, 3, L)
+                              ↑  ↑
+                           3个fid  L个时间步（最近行为靠右，左边padding=0）
+
+seq_time_buckets["click"]  形状 (B, L)   # 每个时间步距当前的相对时间桶 id（0=padding）
+seq_lens["click"]          形状 (B,)     # 每个样本的实际有效长度
 ```
 
-时间桶嵌入 `time_embedding = Embedding(num_time_buckets, D, padding_idx=0)`，padding 位（bucket id=0）输出零向量。
+注意：`seq_data` 的第 2 维是 fid，第 3 维是时间步，与 NS 的 `int_feats` 布局不同（`seq[:, i, :]` 取第 i 个 fid 的完整时间序列）。
+
+### 逐步处理
+
+**第一步：每个 fid 独立 Embedding，得到 (B, L, E)**
+
+```
+seq[:, 0, :]  (B, L) → Embedding(vs_0+1, E, padding_idx=0) → (B, L, E)   # 广告id
+seq[:, 1, :]  (B, L) → Embedding(vs_1+1, E, padding_idx=0) → (B, L, E)   # 广告类别
+seq[:, 2, :]  (B, L) → Embedding(vs_2+1, E, padding_idx=0) → (B, L, E)   # 广告位置
+```
+
+- padding 位（值=0）通过 `padding_idx=0` 自动得到零向量
+- 若 `vocab_size > seq_id_threshold`（默认 10000）且处于 training，额外施加 `Dropout(2 * dropout_rate)`，防止高基数 ID 特征过拟合
+
+**第二步：沿最后一维 cat，得到 (B, L, F×E)**
+
+```
+cat([fid0_emb, fid1_emb, fid2_emb], dim=-1) → (B, L, 3E)
+```
+
+每个时间步现在是一个 `F×E` 维向量，包含该时刻所有 side-info 的拼接。
+
+**第三步：线性投影压缩到 D，得到 (B, L, D)**
+
+```
+Linear(F×E → D) + LN + GeLU → (B, L, D)
+```
+
+每个 domain 有自己独立的 proj 参数。
+
+**第四步：加时间桶 Embedding**
+
+```
+time_embedding(seq_time_buckets)   → (B, L, D)
+token_emb = token_emb + time_emb   → (B, L, D)
+```
+
+- `time_embedding = Embedding(num_time_buckets, D, padding_idx=0)`
+- 时间桶编码"这个行为距今多久"，直接加到 token 上（类似位置编码的加法形式）
+- padding 位的时间桶 id=0，通过 `padding_idx=0` 产生零向量，加上去不影响 padding token
+
+**最终输出：**
+
+```
+seq_tokens_list[i]  : (B, L_d, D)    # 每个时间步一个 token，融合了该时刻所有 side-info + 相对时间
+key_padding_mask[i] : (B, L_d)       # True = padding，由 seq_lens 生成（idx >= seq_len 的位置为 True）
+```
+
+### 与 NS Tokenizer 的对比
+
+| | NS Tokenizer | Seq Embedding |
+|---|---|---|
+| 输入 | 静态特征，无时间轴 | 行为序列，有时间轴 |
+| 每样本 token 数 | 固定 M 个 | L 个（含 padding）|
+| 时间信息 | 无 | 有，时间桶加到每个 token 上 |
+| 多值特征处理 | masked mean pool 成一个向量 | 无需，每个时间步独立处理 |
+| 后续角色 | 进入 RankMixer 做全局特征混合 | 进入 SeqEncoder 做序列演化，再被 Q-token cross-attend |
 
 ---
 
