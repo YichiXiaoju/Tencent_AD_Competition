@@ -53,3 +53,13 @@ UniRECBlock 给每个 NS token 配独立的 FFN（参数不共享），这是好
 论文 Table 2 里有个直接相关的数字：
 配置AUC损失HyFormer 完整0.6489-HyFormer w/o Global Tokens0.6484-0.08%
 这里 "w/o Global Tokens" 大致等价于"去掉了 Boosting 的核心混合功能"。0.08% 的损失说明 Token Mixing + Per-token FFN 的整体贡献是实打实的。UniRECBlock 删掉这套机制，得用双向 cross-attn 至少补回这 0.08%，否则就是净亏损。
+
+## 特征工程
+
+用NonSeq+Seq拼出来新的特征，放进整条流水线
+
+## 双卡支持
+
+我不太会。研究一下taiji平台。
+
+
