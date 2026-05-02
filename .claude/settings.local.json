@@ -3,7 +3,8 @@
     "allow": [
       "Bash(python3 -c ' *)",
       "Bash(python -c \"import ast; ast.parse\\(open\\('code/train_amp/train.py'\\).read\\(\\)\\); ast.parse\\(open\\('code/train_amp/trainer.py'\\).read\\(\\)\\); print\\('syntax ok'\\)\")",
-      "Bash(pip3 install *)"
+      "Bash(pip3 install *)",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('OK'\\)\")"
     ]
   }
 }
