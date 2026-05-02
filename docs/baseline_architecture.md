@@ -140,8 +140,8 @@ int_feats (B, total_int_dim)
     │   for each fid in group:
     │     length=1 → emb_layer(int_feats[:, offset]) → (B, E)
     │     length>1 → emb_layer(int_feats[:, offset:offset+length])   # (B, length, E)
-    │              → mask=(vals!=0) → masked_mean → (B, E)
-    │   cat all fid emb → (B, len(group)*E)
+    │              → mask=(vals!=0)删去0值 → masked_mean平均非零值 → (B, E)
+    │   cat all fid emb → (B, len(group)*E) 每组embed为一个长度E的向量，拼在一起。
     │   Linear(len(group)*E → D) + LN → SiLU → unsqueeze(1) → (B, 1, D)
     ▼
 tokens cat dim=1 → (B, num_groups, D)
@@ -161,10 +161,10 @@ int_feats (B, total_int_dim)
     │ cat all → (B, total_emb_dim)         # total_emb_dim = sum(len(g))*E
     │
     │ pad 右侧 0 到 (B, padded_total_dim)   # padded_total_dim = chunk_dim * num_ns_tokens
-    │ split 成 num_ns_tokens 段 (B, chunk_dim) 各一
+    │ 平均 split 成 num_ns_tokens 段 (B, chunk_dim) 各一。指望接下来的 Linear 层能学会把不同 group 的信息混在一起，分布在不同 token 上。
     │
     │ for each chunk:
-    │   Linear(chunk_dim → D) + LN → SiLU → unsqueeze(1) → (B, 1, D)
+    │   Linear(chunk_dim → D) + LN → SiLU → unsqueeze(1) → (B, 1, D)    # 一共有 num_ns_tokens 个 chunk
     ▼
 cat dim=1 → (B, num_ns_tokens, D)
 ```
@@ -175,7 +175,7 @@ baseline 默认走 `rankmixer`，并且 `user_ns_tokens=0/item_ns_tokens=0` 时 
 
 ```
 user_dense_feats (B, user_dense_dim)
-  → Linear(user_dense_dim → D) + LN
+  → Linear(user_dense_dim → D) + LN # 直接过linear投到 D 维，和 int token 同维度，方便后续 concat
   → SiLU → unsqueeze(1)
   → (B, 1, D)
 ```
