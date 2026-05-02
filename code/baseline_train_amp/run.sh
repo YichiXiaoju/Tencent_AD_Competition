@@ -16,6 +16,7 @@ python3 -u "${SCRIPT_DIR}/train.py" \
     --num_queries 2 \
     --ns_groups_json "" \
     --emb_skip_threshold 1000000 \
+    --batch_size 512 \
     --num_workers 8 \
     --use_amp \
     --amp_dtype bf16 \

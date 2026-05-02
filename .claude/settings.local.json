@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(python3 -c ' *)",
-      "Bash(python -c \"import ast; ast.parse\\(open\\('code/train_amp/train.py'\\).read\\(\\)\\); ast.parse\\(open\\('code/train_amp/trainer.py'\\).read\\(\\)\\); print\\('syntax ok'\\)\")"
+      "Bash(python -c \"import ast; ast.parse\\(open\\('code/train_amp/train.py'\\).read\\(\\)\\); ast.parse\\(open\\('code/train_amp/trainer.py'\\).read\\(\\)\\); print\\('syntax ok'\\)\")",
+      "Bash(pip3 install *)"
     ]
   }
 }
