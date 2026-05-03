@@ -35,79 +35,110 @@ HyFormer 论文（Section 4.2）提到：
 
 ## 实验设计
 
-### 关键约束
+### 关键约束：整除条件
 
-`rank_mixer_mode=full` 时要求 `d_model % T == 0`，其中：
+`rank_mixer_mode=full`（默认）要求 `d_model % T == 0`，其中：
 
 ```
 T = sum(num_queries_list) + num_ns
 ```
 
-`num_ns` 由 NS tokenizer 配置决定（例如 `--user_ns_tokens 5 --item_ns_tokens 2` 加 dense token）。  
-**提交实验前务必用 `python -c "print(d_model % T)"` 验证整除性**，否则模型初始化报错。
+本实验配置（`--user_ns_tokens 5 --item_ns_tokens 2`，含 user_dense token）：
 
-### 推荐实验组
+```
+num_ns = 5 (user_ns) + 1 (user_dense) + 2 (item_ns) = 8
+```
 
-以 `d_model=64`、`num_ns=7` 为例（需根据实际 num_ns 调整）：
+当前 baseline：`sum = 2×4 = 8`，`T = 16`，`64 % 16 = 0` ✓
 
-| 实验 | domain_a | domain_b | domain_c | domain_d | 总 query | T | 描述 |
+**所有实验固定 `sum(num_queries_list) = 8`（T=16 不变），只改各 seq 的分配比例**，这样：
+- 整除约束自动满足，无需额外验证
+- 总 token 数和计算量不变，AUC 差异纯粹来自分配策略
+
+### 推荐实验（共 5 个）
+
+采用「单 domain 重点倾斜」策略：轮流给每条 seq 分配 4 个 token，其余平分剩余 4 个。
+
+| 实验 | domain_a | domain_b | domain_c | domain_d | 总 query | T | 假设 |
 |------|----------|----------|----------|----------|---------|---|------|
-| E0（baseline） | 2 | 2 | 2 | 2 | 8 | 15 | uniform |
-| E1 | 3 | 3 | 1 | 1 | 8 | 15 | 偏向 a/b |
-| E2 | 4 | 2 | 1 | 1 | 8 | 15 | 重点偏 a |
-| E3 | 1 | 1 | 3 | 3 | 8 | 15 | 偏向 c/d |
+| E0 | 2 | 2 | 2 | 2 | 8 | 16 | uniform baseline（控制组） |
+| E1 | 4 | 2 | 1 | 1 | 8 | 16 | domain_a 最重要 |
+| E2 | 1 | 4 | 2 | 1 | 8 | 16 | domain_b 最重要 |
+| E3 | 1 | 1 | 4 | 2 | 8 | 16 | domain_c 最重要 |
+| E4 | 2 | 1 | 1 | 4 | 8 | 16 | domain_d 最重要 |
 
-各实验独立完整训练，比较最终 best val AUC。
+E1~E4 可同时提交。若某个 E 的 AUC 显著高于 E0，则对应 domain 是重点方向，可进一步加大倾斜（如 5-1-1-1）。
 
-### 提交命令示例
+---
+
+## 提交 Shell
+
+将以下内容保存为 5 个独立脚本，或直接在 Angel 平台上分别提交：
 
 ```bash
-# E0：uniform baseline
-python train.py \
-    --num_queries 2 \
-    --ns_tokenizer_type rankmixer \
-    --user_ns_tokens 5 --item_ns_tokens 2 \
-    --use_amp --amp_dtype bf16 \
-    --data_dir $DATA_DIR --schema_path $SCHEMA --ckpt_dir $CKPT/e0
+# ── 公共变量（根据实际路径修改）──────────────────────────
+DATA_DIR=/path/to/data
+SCHEMA=/path/to/schema.json
+CKPT_ROOT=/path/to/ckpts
+SCRIPT_DIR=$(dirname "$0")
 
-# E1：偏向 domain_a / domain_b
-python train.py \
-    --num_queries 2 \
-    --per_seq_queries domain_a:3,domain_b:3,domain_c:1,domain_d:1 \
-    --ns_tokenizer_type rankmixer \
-    --user_ns_tokens 5 --item_ns_tokens 2 \
-    --use_amp --amp_dtype bf16 \
-    --data_dir $DATA_DIR --schema_path $SCHEMA --ckpt_dir $CKPT/e1
+# ── 公共超参（与 baseline_train_amp/run.sh 保持一致）──────
+COMMON_ARGS="
+    --ns_tokenizer_type rankmixer
+    --user_ns_tokens 5
+    --item_ns_tokens 2
+    --emb_skip_threshold 1000000
+    --batch_size 512
+    --num_workers 8
+    --use_amp
+    --amp_dtype bf16
+    --data_dir $DATA_DIR
+    --schema_path $SCHEMA
+"
 
-# E2：重点偏 domain_a
-python train.py \
+# E0：uniform baseline（控制组）
+python3 -u train.py $COMMON_ARGS \
+    --num_queries 2 \
+    --ckpt_dir $CKPT_ROOT/e0_uniform
+
+# E1：domain_a 重点（4-2-1-1）
+python3 -u train.py $COMMON_ARGS \
     --num_queries 2 \
     --per_seq_queries domain_a:4,domain_b:2,domain_c:1,domain_d:1 \
-    --ns_tokenizer_type rankmixer \
-    --user_ns_tokens 5 --item_ns_tokens 2 \
-    --use_amp --amp_dtype bf16 \
-    --data_dir $DATA_DIR --schema_path $SCHEMA --ckpt_dir $CKPT/e2
+    --ckpt_dir $CKPT_ROOT/e1_heavy_a
 
-# E3：偏向 domain_c / domain_d
-python train.py \
+# E2：domain_b 重点（1-4-2-1）
+python3 -u train.py $COMMON_ARGS \
     --num_queries 2 \
-    --per_seq_queries domain_a:1,domain_b:1,domain_c:3,domain_d:3 \
-    --ns_tokenizer_type rankmixer \
-    --user_ns_tokens 5 --item_ns_tokens 2 \
-    --use_amp --amp_dtype bf16 \
-    --data_dir $DATA_DIR --schema_path $SCHEMA --ckpt_dir $CKPT/e3
+    --per_seq_queries domain_a:1,domain_b:4,domain_c:2,domain_d:1 \
+    --ckpt_dir $CKPT_ROOT/e2_heavy_b
+
+# E3：domain_c 重点（1-1-4-2）
+python3 -u train.py $COMMON_ARGS \
+    --num_queries 2 \
+    --per_seq_queries domain_a:1,domain_b:1,domain_c:4,domain_d:2 \
+    --ckpt_dir $CKPT_ROOT/e3_heavy_c
+
+# E4：domain_d 重点（2-1-1-4）
+python3 -u train.py $COMMON_ARGS \
+    --num_queries 2 \
+    --per_seq_queries domain_a:2,domain_b:1,domain_c:1,domain_d:4 \
+    --ckpt_dir $CKPT_ROOT/e4_heavy_d
 ```
 
 ---
 
 ## 结果记录表
 
-| 实验 | per_seq_queries (a/b/c/d) | best val AUC | ΔAUC vs E0 |
-|------|--------------------------|-------------|-----------|
-| E0   | 2-2-2-2（uniform）       | | — |
-| E1   | 3-3-1-1                  | | |
-| E2   | 4-2-1-1                  | | |
-| E3   | 1-1-3-3                  | | |
+| 实验 | a / b / c / d | best val AUC | ΔAUC vs E0 | 结论 |
+|------|--------------|-------------|-----------|------|
+| E0   | 2-2-2-2      | | — | 控制组 |
+| E1   | 4-2-1-1      | | | |
+| E2   | 1-4-2-1      | | | |
+| E3   | 1-1-4-2      | | | |
+| E4   | 2-1-1-4      | | | |
+
+**解读**：ΔAUC > 0 且最大的实验，对应 domain 是最值得倾斜资源的序列。若所有 E1~E4 均不优于 E0，则 uniform 分配已是最优，无需继续实验。
 
 ---
 
