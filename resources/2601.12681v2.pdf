@@ -10036,3 +10036,135 @@ trailer
 startxref
 1327255
 %%EOF
+2 0 obj
+<< /CreationDate (D:20260126012413Z00'00') /Creator (arXiv GenPDF \(tex2pdf:57610bf\))
+/Title (HyFormer: Revisiting the Roles of Sequence Modeling and Feature Interaction in CTR Prediction)
+/Trapped /False /Subject (-  Information systems  ->  Recommender systems.)
+/License (http://arxiv.org/licenses/nonexclusive-distrib/1.0/) /PTEX.Fullbanner
+(This is pdfTeX, Version 3.141592653-2.6-1.40.28 \(TeX Live 2025\) kpathsea version 6.4.1)
+/Keywords (Feature Interaction, Large Recommendation Models, Long Sequence Modeling, Scaling Law)
+/ModDate (D:20260503013813Z00'00') /Author (Yunwen Huang; Shiyong Hong; Xijun Xiao; Jinqiu Jin; Xuanyuan Luo; Zhe Wang; Zheng Chai; Shikang Wu; Yuchao Zheng; Jingjian Lin)
+/arXivID (https://arxiv.org/abs/2601.12681v2) /Producer (macOS Version 26.3.1 \(Build 25D2128\) Quartz PDFContext, AppendMode 1.1)
+/DOI (https://doi.org/10.48550/arXiv.2601.12681) >>
+endobj
+9 0 obj
+<< /Annots 531 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 25 0 R
+/Parent 12 0 R /Rotate 0 /Contents [ 21 0 R 22 0 R 23 0 R 24 0 R ] >>
+endobj
+32 0 obj
+<< /Annots [ 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R
+81 0 R 82 0 R 83 0 R 84 0 R 85 0 R 86 0 R 87 0 R 88 0 R 89 0 R 90 0 R 91 0 R
+92 0 R ] /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 94 0 R /Parent 12 0 R
+/Rotate 0 /Contents 93 0 R >>
+endobj
+33 0 obj
+<< /Annots 572 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 109 0 R
+/Parent 12 0 R /Rotate 0 /Contents 108 0 R >>
+endobj
+34 0 obj
+<< /Annots 556 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 113 0 R
+/Parent 12 0 R /Rotate 0 /Contents 112 0 R >>
+endobj
+35 0 obj
+<< /Annots 575 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 119 0 R
+/Parent 12 0 R /Rotate 0 /Contents 118 0 R >>
+endobj
+36 0 obj
+<< /Annots 1005 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 131 0 R
+/Parent 12 0 R /Rotate 0 /Contents 130 0 R >>
+endobj
+37 0 obj
+<< /Annots [ 132 0 R 133 0 R 134 0 R 135 0 R 136 0 R 137 0 R 138 0 R 139 0 R
+140 0 R 141 0 R 142 0 R 143 0 R 144 0 R 145 0 R 146 0 R 147 0 R 148 0 R 149 0 R
+150 0 R 151 0 R 152 0 R 153 0 R 154 0 R 155 0 R ] /Type /Page /MediaBox [
+0 0 612 792 ] /Resources 157 0 R /Parent 13 0 R /Rotate 0 /Contents 156 0 R
+>>
+endobj
+38 0 obj
+<< /Annots 1012 0 R /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 163 0 R
+/Parent 13 0 R /Rotate 0 /Contents 162 0 R >>
+endobj
+39 0 obj
+<< /Annots [ 164 0 R 165 0 R 166 0 R 167 0 R 168 0 R 169 0 R 170 0 R 171 0 R
+172 0 R 173 0 R 174 0 R 175 0 R 176 0 R 177 0 R 178 0 R 179 0 R 180 0 R 181 0 R
+182 0 R ] /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 184 0 R /Parent
+13 0 R /Rotate 0 /Contents 183 0 R >>
+endobj
+40 0 obj
+<< /Annots [ 185 0 R 186 0 R 187 0 R 188 0 R 189 0 R 190 0 R 191 0 R 192 0 R
+193 0 R 194 0 R ] /Type /Page /MediaBox [ 0 0 612 792 ] /Resources 196 0 R
+/Parent 13 0 R /Rotate 0 /Contents 195 0 R >>
+endobj
+1012 0 obj
+[ 158 0 R 159 0 R 160 0 R 161 0 R 1013 0 R ]
+endobj
+1013 0 obj
+<< /T (Mingjie.Zhu22) /AP << /N 1014 0 R >> /Rect [ 53.798 446.1868 294.0448
+465.5204 ] /M (D:20260503013802Z00'00') /C [ 0.980392 0.803922 0.352941 ]
+/DA (//Helvetica 12 Tf 0 g) /F 4 /Type /Annot /Border [ 0 0 0 ] /QuadPoints
+[ 189.3113 465.5204 294.0448 465.5204 189.3113 457.1458 294.0448 457.1458
+53.798 454.5614 293.0228 454.5614 53.798 446.1868 293.0228 446.1868 ] /Subtype
+/Highlight >>
+endobj
+1014 0 obj
+<< /Length 269 /Type /XObject /FormType 1 /Resources 1015 0 R /Subtype /Form
+/Filter /FlateDecode /BBox [ 0 0 240.2468 19.33362 ] >> stream
+xM’;n1†û9'`ÍÃØÔ)Ro•Œ’4›H›¹¿¼òKS}˜ø=O¸ÃR|¬	Y­9Šˆ1ü}ÂüÂíí"8/Hè5‰s¯³’Ù•à:áö~Ññ}IÆL"@IM~6fX™8’bQ›¢YEu#RjT'Ç	,s!ŸÁ5ùº·>Ô×*}†¦5×ÔBâ›aqSÛúrnsuv<¶éÇ½µõP_døpÂWØ¬±e‘äaK:2Vc–—¥RÔ¨BÁ,…r‚VÔYi†DZİk†T”<fe³ˆY+LùIf÷¦Õoq¼Wˆä¥Ü§™
+KÆd>ÚOÑk¶è˜ÚÛâÍ‡û?ˆÛ}Î
+endstream
+endobj
+1015 0 obj
+<< /ColorSpace << /Cs1 1016 0 R >> /ProcSet [ /PDF ] /ExtGState << /Gs1 1018 0 R
+>> >>
+endobj
+1016 0 obj
+[ /ICCBased 1017 0 R ]
+endobj
+1017 0 obj
+<< /Alternate /DeviceRGB /Length 2612 /Filter /FlateDecode /N 3 >> stream
+x–wTSÙ‡Ï½7½Ğ" %ôz	 Ò;HQ‰I€P†„&vDF)VdTÀG‡"cEƒ‚b×	òPÆÁQDEåİŒk	ï­5óŞšıÇYßÙç·×Ùgï}×º Pü‚ÂtX€4¡XîëÁ\ËÄ÷XÀáffGøDÔü½=™™¨HÆ³öî.€d»Û,¿P&sÖÿ‘"7C$ 
+EÕ6<~&å”S³Å2ÿÊô•)2†12¡	¢¬"ãÄ¯lö§æ+»É˜—&ä¡YÎ¼4Œ»PŞš%á£Œ¡\˜%àg£|e½TIš å÷(ÓÓøœL 0™_Ìç&¡l‰2Eî‰ò ”Ä9¼r‹ù9h x¦gäŠ‰Ib¦×˜iåèÈfúñ³Sùb1+”ÃMáˆxLÏô´0€¯o–E%Ym™h‘í­ííYÖæhù¿Ùß~Sı=ÈzûUñ&ìÏAŒYßlì¬/½ ö$Z›³¾•U ´m@åá¬Oï  ò ´Şœó†l^’Äâ'‹ììlsŸk.+è7ûŸ‚oÊ¿†9÷™ËîûV;¦?#I3eEå¦§¦KDÌÌ—Ïdı÷ÿãÀ9iÍÉÃ,œŸÀñ…èUQè”	„‰h»…<X.d
+„Õá6'~khu_ }…9P¸IÈo= C#$n?z}ë[1
+È¾¼h­‘¯s2zşçú\ŠnáLA"Sæödr%¢,£ß„lÁt 
+4.0,`€3pŞ  „€H–.Hi@²A>Ø 
+A1Øvƒjp ÔzĞN‚6p\WÀp€G@
+†ÁK0Şi‚ğ¢Aª¤™BÖZyCAP8ÅC‰’@ùĞ&¨*ƒª¡CP=ô#tº]ƒú Ğ 4ı}„˜ÓaØ ¶€Ù°;GÂËàDxœÀÛáJ¸>·Âáğ ,…_Â“@ÈÑFXñDBX$!k‘"¤©Eš¤¹H‘qä‡¡a˜Æã‡YŒábVaÖbJ0Õ˜c˜VLæ6f3ù‚¥bÕ±¦X'¬?v	6›-ÄV``[°—±Øaì;ÇÀâp~¸\2n5®·×Œ»€ëÃá&ñx¼*Şï‚Ásğb|!¾
+ßÆ¿'	Zk‚!– $l$Tçı„Â4Q¨Ot"†yÄ\b)±ØA¼I&N“I†$R$)™´TIj"]&=&½!“É:dGrY@^O®$Ÿ _%’?P”(&OJEBÙN9J¹@y@yC¥R¨nÔXª˜ºZO½D}J}/G“3—ó—ãÉ­“«‘k•ë—{%O”×—w—_.Ÿ'_!Jş¦ü¸QÁ@ÁS£°V¡Fá´Â=…IEš¢•bˆbšb‰bƒâ5ÅQ%¼’’·O©@é°Ò%¥!BÓ¥yÒ¸´M´:ÚeÚ0G7¤ûÓ“éÅôè½ô	e%e[å(ååå³ÊRÂ0`ø3R¥Œ“Œ»Œó4æ¹ÏãÏÛ6¯i^ÿ¼)•ù*n*|•"•f••ªLUoÕÕªmªOÔ0j&jajÙjûÕ.«Ï§ÏwÏ_4ÿäü‡ê°º‰z¸újõÃê=ê“š¾U—4Æ5šnšÉšåšç4Ç´hZµZåZçµ^0•™îÌTf%³‹9¡­®í§-Ñ>¤İ«=­c¨³Xg£N³Î]’.[7A·\·SwBOK/X/_¯Qï¡>QŸ­Ÿ¤¿G¿[ÊÀĞ Ú`‹A›Á¨¡Š¡¿aa£ác#ª‘«Ñ*£Z£;Æ8c¶qŠñ>ã[&°‰I’IÉMSØÔŞT`ºÏ´Ïkæh&4«5»Ç¢°ÜYY¬FÖ 9Ã<È|£y›ù+=‹X‹İ_,í,S-ë,Y)YXm´ê°úÃÚÄšk]c}Ç†jãc³Î¦İæµ­©-ßv¿í};š]°İ»N»Ïöö"û&û1=‡x‡½÷Øtv(»„}Õëèá¸ÎñŒã'{'±ÓI§ßYÎ)ÎÎ£ğÔ-rÑqá¸r‘.d.Œ_xp¡ÔUÛ•ãZëúÌM×çvÄmÄİØ=Ùı¸û+K‘G‹Ç”§“çÏ^ˆ—¯W‘W¯·’÷bïjï§>:>‰>>¾v¾«}/øaııvúİó×ğçú×ûO8¬	è
+¤FV>2	uÃÁÁ»‚/Ò_$\ÔBüCv…<	5]ús.,4¬&ìy¸Ux~xw-bEDCÄ»HÈÒÈG‹KwFÉGÅEÕGME{E—EK—X,Y³äFŒZŒ ¦={$vr©÷ÒİK‡ãìâ
+ãî.3\–³ìÚrµå©ËÏ®_ÁYq*ßÿ‰Â©åL®ô_¹wå×“»‡û’çÆ+çñ]øeü‘—„²„ÑD—Ä]‰cI®IIãOAµàu²_òä©””£)3©Ñ©Íi„´ø´ÓB%aŠ°+]3='½/Ã4£0CºÊiÕîU¢@Ñ‘L(sYf»˜şLõHŒ$›%ƒY³j²ŞgGeŸÊQÌæôäšänËÉóÉû~5f5wug¾vş†üÁ5îk­…Ö®\Û¹Nw]Áºáõ¾ëm mHÙğËFËeßnŠŞÔQ Q°¾`h³ïæÆB¹BQá½-Î[lÅllíİf³­jÛ—"^ÑõbËâŠâO%Ü’ëßY}WùİÌö„í½¥ö¥ûwàvwÜİéºóX™bY^ÙĞ®à]­åÌò¢ò·»Wì¾Va[q`id´2¨²½J¯jGÕ§ê¤êšæ½ê{·íÚÇÛ×¿ßmÓÅ>¼È÷Pk­AmÅaÜá¬ÃÏë¢êº¿g_DíHñ‘ÏG…G¥ÇÂuÕ;Ô×7¨7”6Â’Æ±ãqÇoıàõC{«éP3£¹ø8!9ñâÇøï<ÙyŠ}ªé'ıŸö¶ĞZŠZ¡ÖÜÖ‰¶¤6i{L{ßé€ÓÎ-?›ÿ|ôŒö™š³ÊgKÏ‘Îœ›9Ÿw~òBÆ…ñ‹‰‡:Wt>º´äÒ®°®ŞË—¯^ñ¹r©Û½ûüU—«g®9];}}½í†ıÖ»–_ì~iéµïm½ép³ı–ã­¾}çú]û/Şöº}åÿ‹úî.¾{ÿ^Ü=é}ŞıÑ©^?Ìz8ıhıcìã¢'
+O*ª?­ıÕø×f©½ôì ×`Ï³ˆg†¸C/ÿ•ù¯OÃÏ©Ï+F´FêG­GÏŒùŒİz±ôÅğËŒ—Óã…¿)ş¶÷•Ñ«Ÿ~wû½gbÉÄğkÑë™?JŞ¨¾9úÖömçdèäÓwiï¦§ŠŞ«¾?öı¡ûcôÇ‘éìOøO•Ÿ?w|	üòx&mfæß÷„óû
+endstream
+endobj
+1018 0 obj
+<< /Type /ExtGState /BM /Multiply >>
+endobj
+xref
+0 1
+0000000000 65535 f 
+2 1
+0001327828 00000 n 
+9 1
+0001328733 00000 n 
+32 9
+0001328893 00000 n 
+0001329172 00000 n 
+0001329310 00000 n 
+0001329448 00000 n 
+0001329586 00000 n 
+0001329725 00000 n 
+0001330051 00000 n 
+0001330190 00000 n 
+0001330476 00000 n 
+1012 7
+0001330690 00000 n 
+0001330753 00000 n 
+0001331165 00000 n 
+0001331603 00000 n 
+0001331708 00000 n 
+0001331749 00000 n 
+0001334464 00000 n 
+trailer
+<< /ID [<4067B3302D0D060827826F82AC8F2DB4><AEDE1708060EC7C4C9CF3C5AB19DE561> ] /Root 1 0 R /Size 1019 /Prev 1327255 /Info 2 0 R >> 
+startxref
+1334519
+%%EOF
