@@ -418,19 +418,21 @@ class MultiSeqQueryGenerator(nn.Module):
     Generates Q tokens independently for each sequence:
     For each sequence i:
         GlobalInfo_i = Concat(F1..FM, MeanPool(Seq_i))
-        Q_i = [FFN_{i,1}(GlobalInfo_i), ..., FFN_{i,N}(GlobalInfo_i)]
+        Q_i = [FFN_{i,1}(GlobalInfo_i), ..., FFN_{i,Ni}(GlobalInfo_i)]
+
+    num_queries_list[i] controls how many query tokens sequence i produces.
     """
 
     def __init__(
         self,
         d_model: int,
         num_ns: int,
-        num_queries: int,
+        num_queries_list: List[int],
         num_sequences: int,
         hidden_mult: int = 4
     ) -> None:
         super().__init__()
-        self.num_queries = num_queries
+        self.num_queries_list = num_queries_list
         self.num_sequences = num_sequences
         self.d_model = d_model
 
@@ -439,7 +441,7 @@ class MultiSeqQueryGenerator(nn.Module):
         # LayerNorm on global_info to prevent gradient explosion from large-dim concat
         self.global_info_norm = nn.LayerNorm(global_info_dim)
 
-        # Each sequence has N independent FFNs
+        # Each sequence i has num_queries_list[i] independent FFNs
         self.query_ffns_per_seq = nn.ModuleList([
             nn.ModuleList([
                 nn.Sequential(
@@ -448,9 +450,9 @@ class MultiSeqQueryGenerator(nn.Module):
                     nn.Linear(d_model * hidden_mult, d_model),
                     nn.LayerNorm(d_model),
                 )
-                for _ in range(num_queries)
+                for _ in range(num_queries_list[i])
             ])
-            for _ in range(num_sequences)
+            for i in range(num_sequences)
         ])
 
     def forward(
@@ -859,7 +861,7 @@ class MultiSeqHyFormerBlock(nn.Module):
         self,
         d_model: int,
         num_heads: int,
-        num_queries: int,
+        num_queries_list: List[int],
         num_ns: int,
         num_sequences: int,
         seq_encoder_type: str = 'swiglu',
@@ -871,7 +873,7 @@ class MultiSeqHyFormerBlock(nn.Module):
     ) -> None:
         super().__init__()
         self.num_sequences = num_sequences
-        self.num_queries = num_queries
+        self.num_queries_list = num_queries_list
         self.num_ns = num_ns
 
         # Independent sequence encoder per sequence
@@ -899,8 +901,8 @@ class MultiSeqHyFormerBlock(nn.Module):
             for _ in range(num_sequences)
         ])
 
-        # RankMixer: input token count = Nq * S + Nns
-        n_total = num_queries * num_sequences + num_ns
+        # RankMixer: input token count = sum(num_queries_list) + num_ns
+        n_total = sum(num_queries_list) + num_ns
         self.mixer = RankMixerBlock(
             d_model=d_model,
             n_total=n_total,
@@ -936,7 +938,6 @@ class MultiSeqHyFormerBlock(nn.Module):
             and next_masks is a list of (B, L_i') updated padding masks.
         """
         S = self.num_sequences
-        Nq = self.num_queries
 
         # 1. Independent Sequence Evolution per sequence
         next_seqs = []
@@ -969,12 +970,13 @@ class MultiSeqHyFormerBlock(nn.Module):
         # 4. Query Boosting
         boosted = self.mixer(combined)  # (B, Nq*S + Nns, D)
 
-        # 5. Split back into per-sequence Q and NS
+        # 5. Split back into per-sequence Q (each seq may have different Nq) and NS
         next_q_list = []
         offset = 0
         for i in range(S):
-            next_q_list.append(boosted[:, offset:offset + Nq, :])
-            offset += Nq
+            Nq_i = self.num_queries_list[i]
+            next_q_list.append(boosted[:, offset:offset + Nq_i, :])
+            offset += Nq_i
         next_ns = boosted[:, offset:, :]
 
         return next_q_list, next_ns, next_seqs, next_masks
@@ -1211,6 +1213,7 @@ class PCVRHyFormer(nn.Module):
         d_model: int = 64,
         emb_dim: int = 64,
         num_queries: int = 1,
+        num_queries_list: Optional[List[int]] = None,
         num_hyformer_blocks: int = 2,
         num_heads: int = 4,
         seq_encoder_type: str = 'transformer',
@@ -1235,9 +1238,16 @@ class PCVRHyFormer(nn.Module):
         self.d_model = d_model
         self.emb_dim = emb_dim
         self.action_num = action_num
-        self.num_queries = num_queries
         self.seq_domains = sorted(seq_vocab_sizes.keys())  # deterministic order
         self.num_sequences = len(self.seq_domains)
+        # num_queries_list[i] = number of global tokens for sequence i.
+        # Falls back to uniform num_queries when num_queries_list is not given.
+        if num_queries_list is None:
+            num_queries_list = [num_queries] * self.num_sequences
+        assert len(num_queries_list) == self.num_sequences, (
+            f"num_queries_list length {len(num_queries_list)} != "
+            f"num_sequences {self.num_sequences}")
+        self.num_queries_list = num_queries_list
         self.num_time_buckets = num_time_buckets
         self.rank_mixer_mode = rank_mixer_mode
         self.use_rope = use_rope
@@ -1316,13 +1326,14 @@ class PCVRHyFormer(nn.Module):
                        + num_item_ns + (1 if self.has_item_dense else 0))
 
         # ================== Check d_model % T == 0 constraint (full mode only) ==================
-        T = num_queries * self.num_sequences + self.num_ns
+        T = sum(self.num_queries_list) + self.num_ns
         if rank_mixer_mode == 'full' and d_model % T != 0:
             valid_T_values = [t for t in range(1, d_model + 1) if d_model % t == 0]
             raise ValueError(
-                f"d_model={d_model} must be divisible by T=num_queries*num_sequences+num_ns="
-                f"{num_queries}*{self.num_sequences}+{self.num_ns}={T}. "
-                f"Valid T values for d_model={d_model}: {valid_T_values}"
+                f"d_model={d_model} must be divisible by T=sum(num_queries_list)+num_ns="
+                f"{sum(self.num_queries_list)}+{self.num_ns}={T}. "
+                f"num_queries_list={self.num_queries_list}, "
+                f"valid T values for d_model={d_model}: {valid_T_values}"
             )
 
         # ================== Seq Tokens Embedding ==================
@@ -1382,7 +1393,7 @@ class PCVRHyFormer(nn.Module):
         self.query_generator = MultiSeqQueryGenerator(
             d_model=d_model,
             num_ns=self.num_ns,
-            num_queries=num_queries,
+            num_queries_list=self.num_queries_list,
             num_sequences=self.num_sequences,
             hidden_mult=hidden_mult,
         )
@@ -1392,7 +1403,7 @@ class PCVRHyFormer(nn.Module):
             MultiSeqHyFormerBlock(
                 d_model=d_model,
                 num_heads=num_heads,
-                num_queries=num_queries,
+                num_queries_list=self.num_queries_list,
                 num_ns=self.num_ns,
                 num_sequences=self.num_sequences,
                 seq_encoder_type=seq_encoder_type,
@@ -1412,9 +1423,9 @@ class PCVRHyFormer(nn.Module):
         else:
             self.rotary_emb = None
 
-        # Output projection
+        # Output projection: flatten all per-seq query tokens then project to d_model
         self.output_proj = nn.Sequential(
-            nn.Linear(num_queries * self.num_sequences * d_model, d_model),
+            nn.Linear(sum(self.num_queries_list) * d_model, d_model),
             nn.LayerNorm(d_model),
         )
 

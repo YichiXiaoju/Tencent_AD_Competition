@@ -86,10 +86,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--seq_max_lens', type=str,
                         default='seq_a:256,seq_b:256,seq_c:512,seq_d:512',
                         help='Per-domain sequence truncation, format: seq_d:256,seq_c:128')
-    parser.add_argument('--mask_domains', type=str, default='',
-                        help='Comma-separated sequence domains to zero-mask during evaluation, '
-                             'e.g. "domain_a" or "domain_a,domain_b". '
-                             'Sets seq_lens to 0 for specified domains, simulating full padding.')
+    parser.add_argument('--per_seq_queries', type=str, default='',
+                        help='Per-domain global token count, format: domain_a:3,domain_b:2,domain_c:1,domain_d:1. '
+                             'Unspecified domains fall back to --num_queries.')
     parser.add_argument('--eval_only', action='store_true', default=False,
                         help='Skip training; load checkpoint and run one validation pass only.')
 
@@ -292,6 +291,16 @@ def main() -> None:
     item_int_feature_specs = build_feature_specs(
         pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
 
+    # Build per-seq query count list (same order as model's sorted seq_domains).
+    seq_domains_sorted = pcvr_dataset.seq_domains  # already sorted
+    per_seq_q_override = {}
+    if args.per_seq_queries:
+        for pair in args.per_seq_queries.split(','):
+            k, v = pair.strip().split(':')
+            per_seq_q_override[k.strip()] = int(v.strip())
+    num_queries_list = [per_seq_q_override.get(d, args.num_queries) for d in seq_domains_sorted]
+    logging.info(f"num_queries_list (domain order: {seq_domains_sorted}): {num_queries_list}")
+
     model_args = {
         "user_int_feature_specs": user_int_feature_specs,
         "item_int_feature_specs": item_int_feature_specs,
@@ -303,6 +312,7 @@ def main() -> None:
         "d_model": args.d_model,
         "emb_dim": args.emb_dim,
         "num_queries": args.num_queries,
+        "num_queries_list": num_queries_list,
         "num_hyformer_blocks": args.num_hyformer_blocks,
         "num_heads": args.num_heads,
         "seq_encoder_type": args.seq_encoder_type,
@@ -325,9 +335,8 @@ def main() -> None:
     model = PCVRHyFormer(**model_args).to(args.device)
 
     # Log model sizing info.
-    num_sequences = len(pcvr_dataset.seq_domains)
     num_ns = model.num_ns
-    T = args.num_queries * num_sequences + num_ns
+    T = sum(num_queries_list) + num_ns
     logging.info(f"PCVRHyFormer model created: num_ns={num_ns}, T={T}, d_model={args.d_model}, rank_mixer_mode={args.rank_mixer_mode}")
     logging.info(f"User NS groups: {user_ns_groups}")
     logging.info(f"Item NS groups: {item_ns_groups}")
@@ -371,7 +380,6 @@ def main() -> None:
         train_config=vars(args),
         use_amp=args.use_amp,
         amp_dtype=args.amp_dtype,
-        mask_domains=set(args.mask_domains.split(',')) if args.mask_domains else set(),
         eval_only=args.eval_only,
     )
 

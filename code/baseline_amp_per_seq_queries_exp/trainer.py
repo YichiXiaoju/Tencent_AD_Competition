@@ -71,7 +71,6 @@ class PCVRHyFormerRankingTrainer:
         train_config: Optional[Dict[str, Any]] = None,
         use_amp: bool = True,
         amp_dtype: str = 'bf16',
-        mask_domains: set = None,
         eval_only: bool = False,
     ) -> None:
         self.model: nn.Module = model
@@ -122,7 +121,6 @@ class PCVRHyFormerRankingTrainer:
         self.ckpt_params: Dict[str, Any] = ckpt_params or {}
         self.eval_every_n_steps: int = eval_every_n_steps
         self.train_config: Optional[Dict[str, Any]] = train_config
-        self.mask_domains: set = mask_domains or set()
         self.eval_only: bool = eval_only
 
         # ---- Mixed precision setup ----
@@ -448,10 +446,6 @@ class PCVRHyFormerRankingTrainer:
             seq_time_buckets[domain] = device_batch.get(
                 f'{domain}_time_bucket',
                 torch.zeros(B, L, dtype=torch.long, device=self.device))
-            # Sequence masking: zero out seq_lens so the entire domain is
-            # treated as padding. Used for seq importance ablation experiments.
-            if domain in self.mask_domains:
-                seq_lens[domain] = torch.zeros_like(seq_lens[domain])
         return ModelInput(
             user_int_feats=device_batch['user_int_feats'],
             item_int_feats=device_batch['item_int_feats'],
