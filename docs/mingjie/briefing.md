@@ -70,4 +70,9 @@ UniRECBlock 给每个 NS token 配独立的 FFN（参数不共享），这是好
 改shell 参数
 
 # 试一下混合 semanticGroup + RankMixerNSTokenizer
+在一个sematic group里做 rankmixer类的Tokenizer，看看效果
+
 在model中添加一个tokenizer，添加参数选项，改shell参数
+
+# 为不同sequence生成不同数量的global token
+对于重要的seq，让他和NS 拼出来的feature，FFN成更多的global token。对于不重要的seq，生成更少的global token。
