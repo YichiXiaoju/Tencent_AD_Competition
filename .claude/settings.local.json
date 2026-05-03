@@ -5,7 +5,8 @@
       "Bash(python -c \"import ast; ast.parse\\(open\\('code/train_amp/train.py'\\).read\\(\\)\\); ast.parse\\(open\\('code/train_amp/trainer.py'\\).read\\(\\)\\); print\\('syntax ok'\\)\")",
       "Bash(pip3 install *)",
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('OK'\\)\")",
-      "Bash(pdftotext /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/resources/2601.12681v2.pdf -)"
+      "Bash(pdftotext /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/resources/2601.12681v2.pdf -)",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('syntax OK'\\)\")"
     ]
   }
 }
