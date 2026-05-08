@@ -1,24 +1,27 @@
 # UniREC_v9
 
-`UniREC_v9` is a PCVRHyFormer variant built around user-side
-int/dense alignment. It keeps the multi-sequence HyFormer backbone, AMP
-training loop, time-bucket sequence embeddings, and structured token dropout,
-then changes how aligned user dense features are represented before they enter
-the NS-token path.
+`UniREC_v9` 是一个围绕 user 侧 int/dense 对齐特征设计的
+PCVRHyFormer 版本。它保留了多序列 HyFormer 主干、AMP 训练流程、序列
+time-bucket embedding，以及结构化 token dropout；主要改动集中在：
 
-## Main Structure
+```text
+aligned user dense 特征如何进入 user int tokenizer
+user dense 特征如何拆成多个语义 NS token
+```
 
-The model input is split into these token families:
+## 整体结构
+
+V9 的输入最终会被组织成几类 token：
 
 ```text
 user int NS tokens
 user dense NS tokens
 item int NS tokens
 optional item dense NS token
-sequence timestep tokens for seq_a / seq_b / seq_c / seq_d
+seq_a / seq_b / seq_c / seq_d 的序列 timestep tokens
 ```
 
-For the active RankMixer setup, `run.sh` uses:
+当前 `run.sh` 默认使用 RankMixer NS tokenizer，核心配置是：
 
 ```text
 d_model = 72
@@ -29,7 +32,7 @@ user dense tokens = 3
 sequence domains = 4
 ```
 
-So the RankMixer token-mixing count is:
+所以 RankMixer 的 token mixing 总 token 数是：
 
 ```text
 T = num_queries * num_sequences + num_ns
@@ -37,21 +40,31 @@ T = num_queries * num_sequences + num_ns
   = 18
 ```
 
-`d_model=72` is chosen because `72 % 18 == 0`, which is required by
-`rank_mixer_mode=full`.
-
-## Alignment Discovery
-
-`train.py` discovers aligned user features from `schema.json`.
-
-A user feature is aligned when:
+这里使用 `d_model=72`，是因为 full RankMixer 模式要求：
 
 ```text
-same fid appears in user_int and user_dense
-and user_int length == user_dense length
+d_model % T == 0
 ```
 
-The discovered mapping is passed into the model as:
+而：
+
+```text
+72 % 18 == 0
+```
+
+## 对齐关系如何发现
+
+`train.py` 会从真实训练使用的 `schema.json` 中自动发现 user 侧的 aligned
+fid。
+
+一个 fid 会被认为是 aligned fid，需要满足：
+
+```text
+同一个 fid 同时出现在 user_int 和 user_dense 中
+并且 user_int length == user_dense length
+```
+
+最终得到的 mapping 形式是：
 
 ```python
 {
@@ -59,19 +72,40 @@ The discovered mapping is passed into the model as:
 }
 ```
 
-This means the model can treat each position as a pair:
+这表示模型可以把相同位置的 int 和 dense 看成一对：
 
 ```text
 user_int_feats_<fid>[j] <-> user_dense_feats_<fid>[j]
 ```
 
-## Two Alignment Types
+也就是：
 
-V9 does not treat all aligned dense features the same way.
+```text
+(id_1, value_1), (id_2, value_2), ...
+```
 
-### Stat Alignment: Fids 62-66
+## 两种对齐方式
 
-Fids `62, 63, 64, 65, 66` use residual value-conditioned alignment:
+V9 和 V6/V8 最大的区别是：V9 不再把所有 aligned dense 特征都用同一种方式处理。
+
+它把 aligned fids 分成两类：
+
+```text
+62-66: stat alignment
+89-91: quantile alignment
+```
+
+### Stat Alignment：fids 62-66
+
+对于 fids：
+
+```text
+62, 63, 64, 65, 66
+```
+
+V9 保留 V6 的 residual value-conditioned alignment。
+
+对每一个位置上的 `(id, value)` pair：
 
 ```text
 id_emb = Embedding(id)
@@ -81,15 +115,27 @@ pair_delta = MLP([id_emb, value_norm])
 pair_emb = id_emb + pair_delta
 ```
 
-Then valid positions are masked-mean-pooled into one fid embedding.
+然后对这个 fid 里的所有有效位置做 masked mean pooling。
 
-This is useful for numeric/statistical dense values where magnitude matters.
-The same ID can receive a slightly different representation depending on its
-paired dense value.
+直观理解：
 
-### Quantile Alignment: Fids 89-91
+```text
+同一个 ID，如果对应的 dense value 不同，最终 embedding 也可以有细微变化。
+```
 
-Fids `89, 90, 91` use quantile-bin plus rank-position alignment:
+这种方式适合统计类、数值幅度有意义的 dense 特征。
+
+### Quantile Alignment：fids 89-91
+
+对于 fids：
+
+```text
+89, 90, 91
+```
+
+V9 不再使用 residual MLP，而是把 dense value 当成 quantile/rank 类信号处理。
+
+对每一个位置上的 `(id, value)` pair：
 
 ```text
 id_emb = Embedding(id)
@@ -100,23 +146,25 @@ pos_emb = PositionEmbedding(position)
 pair_emb = id_emb + q_emb + pos_emb
 ```
 
-Then valid positions are masked-mean-pooled.
+然后同样做 masked mean pooling。
 
-This is intended for ordered quantile-like vectors. It preserves three pieces
-of information:
+这个设计保留了三类信息：
 
 ```text
-which ID appears
-which quantile bucket the paired value belongs to
-where the pair appears in the aligned vector
+这个位置是什么 ID
+这个位置的 dense value 属于哪个 quantile bucket
+这个 pair 在 aligned 向量里的位置
 ```
 
-Fids `61` and `87` are not aligned through the int tokenizer.
+所以它更适合有顺序结构的 quantile-like dense 向量。
 
-## User Dense Token Split
+fids `61` 和 `87` 不走 int/dense pair alignment，它们只走 dense token 路径。
 
-Baseline-style models usually project all user dense values into one dense NS
-token. V9 splits user dense features into three semantic tokens:
+## User Dense Token 拆分
+
+baseline 风格的模型通常会把所有 user dense 特征整体投影成一个 dense NS token。
+
+V9 改成了三个 user dense NS token：
 
 ```text
 token 1: fids 61, 87
@@ -124,7 +172,7 @@ token 2: fids 62-66
 token 3: fids 89-91
 ```
 
-The three paths are:
+三条路径分别是：
 
 ```text
 61/87:
@@ -135,52 +183,66 @@ The three paths are:
   -> one NS token
 
 89-91:
-  clamp [-1, 1] -> reshape 3 x 10 when available -> small Conv1d encoder
-  -> LayerNorm -> SiLU -> one NS token
+  clamp [-1, 1] -> 如果维度匹配则 reshape 成 3 x 10
+  -> small Conv1d encoder -> LayerNorm -> SiLU -> one NS token
 ```
 
-So aligned dense values are used in two places:
+因此，在 V9 里，aligned dense value 会被使用两次：
 
 ```text
-inside user int aligned pair tokenization
-as separate grouped dense NS tokens
+1. 作为每个 aligned ID 的 paired value，进入 user int tokenizer
+2. 作为 grouped dense signal，进入三个 user dense NS token
 ```
 
-## Sequence Side
+这样做的目的不是删除 baseline dense token，而是把 dense 特征按语义拆开，让不同类型的
+dense signal 用更合适的结构进入模型。
 
-Sequence domains are embedded independently. For each sequence timestep:
+## 序列侧结构
+
+V9 保留多序列结构。每个序列域独立 embedding：
 
 ```text
-side-info IDs -> per-feature embeddings -> concatenate -> Linear/LayerNorm
-time-delta bucket embedding is added
-optional whole-timestep dropout is applied during training
+seq_a
+seq_b
+seq_c
+seq_d
 ```
 
-The time bucket is relative recency:
+每个 timestep token 的构造过程是：
+
+```text
+side-info IDs
+-> per-feature embeddings
+-> concatenate
+-> Linear/LayerNorm projection 到 d_model
+-> 加上 time-delta bucket embedding
+-> 训练时可选 whole-timestep dropout
+```
+
+其中 time bucket 表示历史事件相对当前请求的时间差：
 
 ```text
 current request timestamp - historical event timestamp
 ```
 
-It is bucketed and embedded into the same `d_model` space as the sequence
-timestep token.
+这个时间差会被分桶，然后 embedding 到和 sequence token 一样的 `d_model` 空间。
 
-## Dropout Design
+## Dropout 设计
 
-V9 keeps the structured dropout style:
+V9 保留结构化 dropout：
 
 ```text
 user token dropout:
-  drops whole user-side NS tokens during training
+  训练时随机 drop 掉整个 user-side NS token
 
 sequence token dropout:
-  drops whole sequence timestep vectors during training
+  训练时随机 drop 掉整个 sequence timestep token
 
 backbone dropout:
-  normal element-wise dropout inside embeddings, blocks, and classifier
+  普通 element-wise dropout，用在 embedding、block、classifier 等位置
 ```
 
-The active launcher uses:
+默认 `run.sh` 使用：
 
 ```text
 dropout_rate = 0.015
@@ -188,19 +250,22 @@ user_token_dropout_rate = 0.05
 seq_token_dropout_rate = 0.05
 ```
 
-## Forward Flow
+这里的 sequence token dropout 不是 drop 某几个维度，而是把某个历史行为 timestep 的整个
+`d_model` 向量置零。这样可以减少模型对单个历史事件的过度依赖。
 
-The high-level forward path is:
+## Forward 流程
+
+高层 forward 路径如下：
 
 ```text
 1. tokenize user int features
-   - ordinary fids use embedding + pooling
-   - aligned stat fids use residual value-conditioned pooling
-   - aligned quantile fids use ID + quantile-bin + position pooling
+   - 普通 fid: Embedding + pooling
+   - stat aligned fid: residual value-conditioned pooling
+   - quantile aligned fid: ID + quantile-bin + position pooling
 
-2. tokenize user dense features into three NS tokens
+2. tokenize user dense features into 3 NS tokens
 
-3. tokenize item int and optional item dense features
+3. tokenize item int features and optional item dense features
 
 4. concatenate NS tokens
 
@@ -210,32 +275,39 @@ The high-level forward path is:
 
 7. apply training-only sequence timestep dropout
 
-8. generate query tokens per sequence domain
+8. generate query tokens for each sequence domain
 
 9. run stacked MultiSeqHyFormer blocks
 
 10. concatenate final query tokens and classify PCVR
 ```
 
-## Files
+## 文件说明
 
-- `train.py`: builds schemas, discovers aligned fids, builds dense groups, and
-  constructs the model.
-- `model.py`: implements aligned tokenizers, dense group projector, sequence
-  encoders, HyFormer blocks, and classifier.
-- `dataset.py`: reads parquet data, pads features, builds sequence time buckets.
-- `trainer.py`: AMP-aware training loop, BCE/focal loss, validation AUC/logloss,
-  checkpoint sidecars.
-- `infer.py`: reconstructs V9 alignment mappings and loads trained checkpoints
-  for inference.
-- `V9_CHANGES.md`: compact change summary from V8 to V9.
+- `train.py`：构建 schema，发现 aligned fids，构建 dense groups，并创建模型。
+- `model.py`：实现 aligned tokenizer、dense group projector、sequence encoder、
+  HyFormer block 和 classifier。
+- `dataset.py`：读取 parquet 数据，padding 特征，构建 sequence time buckets。
+- `trainer.py`：AMP-aware 训练循环，BCE/focal loss，validation AUC/logloss，
+  checkpoint sidecar 文件。
+- `infer.py`：推理时重建 V9 alignment mapping，并加载训练好的 checkpoint。
+- `V9_CHANGES.md`：从 V8 到 V9 的简短改动总结。
 
-## Default Run
+## 默认运行
 
 ```bash
 bash run.sh
 ```
 
-The active run profile uses BF16 AMP, RankMixer NS tokenization, V9 dense
-grouping, and a slightly safer learning rate/dropout profile for the wider
-`d_model=72` model.
+默认运行配置使用：
+
+```text
+BF16 AMP
+RankMixer NS tokenizer
+V9 dense grouping
+d_model = 72
+lr = 8e-5
+dropout_rate = 0.015
+```
+
+这个配置相对更保守，主要是为了适配更宽的 `d_model=72` V9 模型。
