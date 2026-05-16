@@ -37,6 +37,7 @@ python3 -u "${SCRIPT_DIR}/train.py" \
     --lr_decay_total_steps 30000 \
     --lr_min_ratio 0.1 \
     --ema_decay 0 \
+    --num_score_buckets 10 \
     --batch_size 512 \
     "$@"
 

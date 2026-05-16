@@ -261,6 +261,11 @@ def parse_args() -> argparse.Namespace:
                              'per-sequence learnable τ_i. Requires --use_time_buckets.')
     parser.add_argument('--no_time_decay_pool', dest='time_decay_pool', action='store_false',
                         help='Disable decay-weighted pool; fall back to mean pool.')
+    parser.add_argument('--num_score_buckets', type=int, default=10,
+                        help='Number of non-padding score buckets for pairwise int-dense '
+                             'features. Must be <= NUM_SCORE_BUCKETS defined in dataset.py '
+                             '(= len(SCORE_BUCKET_BOUNDARIES) + 1 = 10). 0 disables the '
+                             'pairwise score bucket embedding entirely.')
 
     # Mixed precision (AMP).
     parser.add_argument('--use_amp', action='store_true', default=True,
@@ -394,8 +399,15 @@ def main() -> None:
         "seq_event_mask_prob": args.seq_event_mask_prob,
         "time_film_on_seq": args.time_film_on_seq,
         "use_cross_domain_attn": args.cross_domain_attn,
-        "num_score_buckets": NUM_SCORE_BUCKETS if pcvr_dataset.has_pairwise_features else 0,
+        "num_score_buckets": args.num_score_buckets if pcvr_dataset.has_pairwise_features else 0,
     }
+
+    if args.num_score_buckets > NUM_SCORE_BUCKETS:
+        raise ValueError(
+            f"--num_score_buckets={args.num_score_buckets} exceeds the number of "
+            f"boundaries defined in dataset.py (NUM_SCORE_BUCKETS={NUM_SCORE_BUCKETS}). "
+            f"Either lower --num_score_buckets or add more entries to SCORE_BUCKET_BOUNDARIES."
+        )
 
     model = PCVRHyFormer(**model_args).to(args.device)
 
