@@ -11,7 +11,27 @@
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('model.py'\\).read\\(\\)\\); print\\('model.py OK'\\)\")",
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); print\\('train.py OK'\\)\")",
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('code/baseline_v2_pairwise_FiLM/model.py'\\).read\\(\\)\\); print\\('v2 OK'\\)\")",
-      "Bash(python3 -c \"import ast; ast.parse\\(open\\('code/baseline_amp_FiLM_decay_pool_staleness_cosine_lr22k_ema999/model.py'\\).read\\(\\)\\); print\\('baseline OK'\\)\")"
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('code/baseline_amp_FiLM_decay_pool_staleness_cosine_lr22k_ema999/model.py'\\).read\\(\\)\\); print\\('baseline OK'\\)\")",
+      "Bash(cat ~/.claude/settings.json 2>/dev/null || echo \"not found\")",
+      "Read(//Users/mingjie.zhu22/.claude/**)",
+      "Bash(ls ~/.claude/ 2>/dev/null)",
+      "Bash(ln -s /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/.claude/TAAC2026-CLI ~/.claude/skills/taac2026-cli)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --page-size 20 --out eval-list.json)",
+      "Bash(python3 -m json.tool)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --page 2 --page-size 20 --out eval-list-p2.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --page 3 --page-size 20 --out eval-list-p3.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --page 4 --page-size 20 --out eval-list-p4.json)",
+      "Bash(python3 -)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"scale_up_increase_block\" --out model-scale-up.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"film_on_seq\" --out model-film-on-seq.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 99345 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs compare-runs --base 99345 --exp 110052 --config --metrics --json --out compare-scale-up-vs-best.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 113608 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
+      "Skill(TAAC2026-CLI)",
+      "Skill(TAAC2026-CLI:*)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --incremental --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --list-only --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct --json --out outputs/taiji-output/reports/job-list.json)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct --json --out outputs/taiji-output/reports/all-jobs.json)"
     ]
   }
 }
