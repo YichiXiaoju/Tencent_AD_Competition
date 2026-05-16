@@ -1958,50 +1958,71 @@ class PCVRHyFormer(nn.Module):
         ns_parts.append(item_ns)
         if self.has_item_dense:
             ns_parts.append(F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1))
-        if (self.time_feature_embedder is not None
-                and inputs.time_hour is not None
+        if self.time_feature_embedder is not None:
+            _time_inputs_present = (
+                inputs.time_hour is not None
                 and inputs.time_day is not None
-                and inputs.time_hour_of_week is not None):
-            # Per-sample global summaries derived from sequence time buckets.
-            # All gated on num_time_buckets > 0 since they rely on bucket info.
-            user_staleness_bucket: Optional[torch.Tensor] = None
-            user_staleness_buckets: Optional[torch.Tensor] = None
-            activity_count_buckets: Optional[torch.Tensor] = None
-
-            need_summaries = (
-                self.num_time_buckets > 0
-                and (self.use_user_staleness or self.use_activity_count)
+                and inputs.time_hour_of_week is not None
             )
-            if need_summaries:
-                fill = self.num_time_buckets - 1
-                min_per_domain = []
-                count_per_domain = []
-                for domain in self.seq_domains:
-                    tb = inputs.seq_time_buckets[domain]  # (B, L), 0 = padding
+            if not _time_inputs_present:
+                # Time inputs missing despite time_feature_embedder being set.
+                # This can happen when the data pipeline drops these keys (e.g.
+                # platform-specific DataLoader pin_memory / worker issues).
+                # Fall back to a zero time token so training doesn't crash.
+                # The FiLM modulation is skipped; capacity is reduced but
+                # the NS token count stays consistent with the model init.
+                logging.warning(
+                    "time_feature_embedder is set but time inputs (time_hour / "
+                    "time_day / time_hour_of_week) are None. "
+                    "Falling back to zero time token — check data pipeline. "
+                    f"time_hour={inputs.time_hour is not None}, "
+                    f"time_day={inputs.time_day is not None}, "
+                    f"time_hour_of_week={inputs.time_hour_of_week is not None}"
+                )
+                B = ns_parts[0].shape[0]
+                time_token = ns_parts[0].new_zeros(B, 1, self.d_model)
+                gamma, beta = None, None
+            else:
+                # Per-sample global summaries derived from sequence time buckets.
+                # All gated on num_time_buckets > 0 since they rely on bucket info.
+                user_staleness_bucket: Optional[torch.Tensor] = None
+                user_staleness_buckets: Optional[torch.Tensor] = None
+                activity_count_buckets: Optional[torch.Tensor] = None
+
+                need_summaries = (
+                    self.num_time_buckets > 0
+                    and (self.use_user_staleness or self.use_activity_count)
+                )
+                if need_summaries:
+                    fill = self.num_time_buckets - 1
+                    min_per_domain = []
+                    count_per_domain = []
+                    for domain in self.seq_domains:
+                        tb = inputs.seq_time_buckets[domain]  # (B, L), 0 = padding
+                        if self.use_user_staleness:
+                            masked = torch.where(tb > 0, tb, torch.full_like(tb, fill))
+                            min_per_domain.append(masked.min(dim=1).values)  # (B,)
+                        if self.use_activity_count:
+                            count_per_domain.append((tb > 0).sum(dim=1))  # (B,)
+
                     if self.use_user_staleness:
-                        masked = torch.where(tb > 0, tb, torch.full_like(tb, fill))
-                        min_per_domain.append(masked.min(dim=1).values)  # (B,)
+                        stacked_min = torch.stack(min_per_domain, dim=1)  # (B, S)
+                        if self.staleness_mode == 'per_domain':
+                            user_staleness_buckets = stacked_min
+                        else:
+                            user_staleness_bucket = stacked_min.min(dim=1).values  # (B,)
+
                     if self.use_activity_count:
-                        count_per_domain.append((tb > 0).sum(dim=1))  # (B,)
+                        counts = torch.stack(count_per_domain, dim=1)  # (B, S)
+                        activity_count_buckets = torch.bucketize(
+                            counts, self.activity_count_boundaries)  # (B, S)
 
-                if self.use_user_staleness:
-                    stacked_min = torch.stack(min_per_domain, dim=1)  # (B, S)
-                    if self.staleness_mode == 'per_domain':
-                        user_staleness_buckets = stacked_min
-                    else:
-                        user_staleness_bucket = stacked_min.min(dim=1).values  # (B,)
-
-                if self.use_activity_count:
-                    counts = torch.stack(count_per_domain, dim=1)  # (B, S)
-                    activity_count_buckets = torch.bucketize(
-                        counts, self.activity_count_boundaries)  # (B, S)
-
-            time_token, gamma, beta = self.time_feature_embedder(
-                inputs.time_hour, inputs.time_day, inputs.time_hour_of_week,
-                user_staleness_bucket=user_staleness_bucket,
-                user_staleness_buckets=user_staleness_buckets,
-                activity_count_buckets=activity_count_buckets,
-            )
+                time_token, gamma, beta = self.time_feature_embedder(
+                    inputs.time_hour, inputs.time_day, inputs.time_hour_of_week,
+                    user_staleness_bucket=user_staleness_bucket,
+                    user_staleness_buckets=user_staleness_buckets,
+                    activity_count_buckets=activity_count_buckets,
+                )
             # FiLM: time-conditioned per-channel scale/shift on existing NS tokens.
             # Zero-init on film_proj makes this an identity at start of training,
             # so the change can only add capacity vs. the no-FiLM baseline.
