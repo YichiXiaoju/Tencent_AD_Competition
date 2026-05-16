@@ -31,7 +31,11 @@
       "Skill(TAAC2026-CLI:*)",
       "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --incremental --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
       "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --list-only --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct --json --out outputs/taiji-output/reports/job-list.json)",
-      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct --json --out outputs/taiji-output/reports/all-jobs.json)"
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct --json --out outputs/taiji-output/reports/all-jobs.json)",
+      "Bash(taac2026 eval *)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 102950 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-scrape-102950.json)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(grep -v \"^$\")"
     ]
   }
 }

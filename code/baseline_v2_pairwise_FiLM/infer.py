@@ -222,6 +222,30 @@ def _load_ns_groups(
     )
 
 
+def _detect_paired_user_fid_info(
+    dataset: PCVRParquetDataset,
+) -> List[Tuple[int, int, int]]:
+    # Mirrors train.py: detect (id, stat) aligned pairs where the same fid
+    # exists in both user_int and user_dense schemas with matching length>1.
+    # Must stay byte-equivalent to the training-side detection, otherwise the
+    # checkpoint's pair_film_modules.* keys won't match.
+    int_fid_map = {
+        fid: (idx, offset, length)
+        for idx, (fid, offset, length) in enumerate(dataset.user_int_schema.entries)
+    }
+    dense_fid_map = {
+        fid: (offset, length)
+        for fid, offset, length in dataset.user_dense_schema.entries
+    }
+    paired: List[Tuple[int, int, int]] = []
+    for fid, (int_idx, _int_offset, int_length) in int_fid_map.items():
+        if fid in dense_fid_map:
+            dense_offset, dense_length = dense_fid_map[fid]
+            if dense_length == int_length and int_length > 1:
+                paired.append((int_idx, dense_offset, dense_length))
+    return paired
+
+
 def build_model(
     dataset: PCVRParquetDataset,
     model_cfg: Dict[str, Any],
@@ -238,6 +262,12 @@ def build_model(
         dataset.item_int_vocab_sizes,
     )
 
+    paired_user_fid_info = _detect_paired_user_fid_info(dataset)
+    logging.info(
+        f"Pairwise user fids detected: {len(paired_user_fid_info)} "
+        f"(int_idx list: {[p[0] for p in paired_user_fid_info]})"
+    )
+
     # Filter model_cfg by the actual PCVRHyFormer.__init__ signature so that
     # newer config keys (added in later code revisions) don't blow up when the
     # inference-time model.py is older (e.g. bundled with an older training
@@ -249,6 +279,17 @@ def build_model(
         logging.warning(
             f"Dropping cfg keys not accepted by current PCVRHyFormer.__init__: {dropped}")
 
+    extra_kwargs: Dict[str, Any] = {}
+    if "paired_user_fid_info" in accepted:
+        extra_kwargs["paired_user_fid_info"] = paired_user_fid_info
+    elif paired_user_fid_info:
+        raise RuntimeError(
+            f"Detected {len(paired_user_fid_info)} pairwise user fids in schema, "
+            "but the current model.py's PCVRHyFormer.__init__ does not accept "
+            "'paired_user_fid_info'. The checkpoint contains pair_film_modules.* "
+            "weights that cannot be loaded. Use a model.py that supports pair-FiLM."
+        )
+
     logging.info(f"Building PCVRHyFormer with cfg: {filtered_cfg}")
     model = PCVRHyFormer(
         user_int_feature_specs=user_int_feature_specs,
@@ -258,6 +299,7 @@ def build_model(
         seq_vocab_sizes=dataset.seq_domain_vocab_sizes,
         user_ns_groups=user_ns_groups,
         item_ns_groups=item_ns_groups,
+        **extra_kwargs,
         **filtered_cfg,
     ).to(device)
     return model
