@@ -35,7 +35,10 @@
       "Bash(taac2026 eval *)",
       "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 102950 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-scrape-102950.json)",
       "Bash(echo \"exit: $?\")",
-      "Bash(grep -v \"^$\")"
+      "Bash(grep -v \"^$\")",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 103121 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-scrape-103121.json)",
+      "Bash(python3 -m py_compile model.py train.py trainer.py dataset.py utils.py)",
+      "Bash(echo \"exit=$?\")"
     ]
   }
 }
