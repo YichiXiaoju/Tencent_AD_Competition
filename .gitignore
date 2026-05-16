@@ -35,6 +35,7 @@ venv.bak/
 # IDE / Editors
 .idea/
 .vscode/
+.claude/
 *.swp
 *.swo
 *~
