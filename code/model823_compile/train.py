@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 import torch
+import torch._dynamo  # at module level so `torch` stays global inside main()
 
 from utils import set_seed, EarlyStopping, create_logger
 from dataset import FeatureSchema, get_pcvr_data, NUM_TIME_BUCKETS
@@ -326,7 +327,6 @@ def main() -> None:
     torch.backends.cudnn.benchmark = True
 
     if args.use_compile and args.compile_cache_size_limit > 0:
-        import torch._dynamo
         torch._dynamo.config.cache_size_limit = args.compile_cache_size_limit
         logging.info(f"torch._dynamo.config.cache_size_limit = {args.compile_cache_size_limit}")
 
