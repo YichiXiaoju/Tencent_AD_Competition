@@ -6,7 +6,10 @@
       "Bash(pip3 install *)",
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('OK'\\)\")",
       "Bash(pdftotext /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/resources/2601.12681v2.pdf -)",
-      "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('syntax OK'\\)\")"
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); ast.parse\\(open\\('trainer.py'\\).read\\(\\)\\); print\\('syntax OK'\\)\")",
+      "Bash(cp -r /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/baseline_amp_FiLM_decay_pool_staleness_cosine_lr22k_ema999 /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/baseline_v2_pairwise_FiLM && ls /Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/baseline_v2_pairwise_FiLM/)",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('model.py'\\).read\\(\\)\\); print\\('model.py OK'\\)\")",
+      "Bash(python3 -c \"import ast; ast.parse\\(open\\('train.py'\\).read\\(\\)\\); print\\('train.py OK'\\)\")"
     ]
   }
 }
