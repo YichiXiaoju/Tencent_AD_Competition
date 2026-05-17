@@ -27,6 +27,9 @@ from dataset import FeatureSchema, NUM_TIME_BUCKETS, PCVRParquetDataset
 from model import ModelInput, PCVRHyFormer
 
 
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
@@ -222,13 +225,45 @@ def _load_ns_groups(
     )
 
 
-def _detect_paired_user_fid_info(
+def _resolve_boundaries_path(explicit: Optional[str]) -> Optional[str]:
+    """Find the boundaries JSON for StatBucketEmbedder.
+
+    Priority:
+      1. ``explicit`` (CLI flag), if non-empty
+      2. <SCRIPT_DIR>/pair_boundaries_refreshed.json (saved by training run if
+         --pair_bucket_refresh was on)
+      3. <SCRIPT_DIR>/pair_boundaries.json (the demo-derived fallback)
+    Returns None if none exist — pair-bucket fusion will be disabled.
+    """
+    if explicit:
+        return explicit if os.path.isabs(explicit) else os.path.join(_SCRIPT_DIR, explicit)
+    refreshed = os.path.join(_SCRIPT_DIR, 'pair_boundaries_refreshed.json')
+    if os.path.exists(refreshed):
+        return refreshed
+    demo = os.path.join(_SCRIPT_DIR, 'pair_boundaries.json')
+    if os.path.exists(demo):
+        return demo
+    return None
+
+
+def _build_paired_bucket_info(
     dataset: PCVRParquetDataset,
-) -> List[Tuple[int, int, int]]:
-    # Mirrors train.py: detect (id, stat) aligned pairs where the same fid
-    # exists in both user_int and user_dense schemas with matching length>1.
-    # Must stay byte-equivalent to the training-side detection, otherwise the
-    # checkpoint's pair_film_modules.* keys won't match.
+    boundaries_path: Optional[str],
+) -> Tuple[List[Tuple[int, int, int, List[float]]], int]:
+    """Mirror train.py's boundary-driven pair detection: align fids listed in
+    the boundaries JSON with the schema, return [(int_idx, dense_off, dense_len,
+    boundaries), ...]. Must be byte-equivalent to training, otherwise the
+    checkpoint's pair_bucket_modules.* keys won't match.
+    """
+    if not boundaries_path or not os.path.exists(boundaries_path):
+        logging.info("pair_bucket: no boundaries JSON found, pair-bucket fusion disabled")
+        return [], 0
+
+    with open(boundaries_path) as f:
+        bdata = json.load(f)
+    bfids: Dict[str, List[float]] = bdata.get('fids', {})
+    num_buckets = int(bdata.get('num_buckets', 32))
+
     int_fid_map = {
         fid: (idx, offset, length)
         for idx, (fid, offset, length) in enumerate(dataset.user_int_schema.entries)
@@ -237,13 +272,33 @@ def _detect_paired_user_fid_info(
         fid: (offset, length)
         for fid, offset, length in dataset.user_dense_schema.entries
     }
-    paired: List[Tuple[int, int, int]] = []
-    for fid, (int_idx, _int_offset, int_length) in int_fid_map.items():
-        if fid in dense_fid_map:
-            dense_offset, dense_length = dense_fid_map[fid]
-            if dense_length == int_length and int_length > 1:
-                paired.append((int_idx, dense_offset, dense_length))
-    return paired
+
+    paired: List[Tuple[int, int, int, List[float]]] = []
+    for fid_str, boundaries in bfids.items():
+        fid = int(fid_str)
+        if fid not in int_fid_map or fid not in dense_fid_map:
+            logging.warning(f"pair_bucket: fid={fid} missing in schema, skipping")
+            continue
+        int_idx, _int_offset, int_length = int_fid_map[fid]
+        dense_offset, dense_length = dense_fid_map[fid]
+        if dense_length != int_length or int_length <= 1:
+            logging.warning(
+                f"pair_bucket: fid={fid} length mismatch "
+                f"(int={int_length}, dense={dense_length}), skipping")
+            continue
+        if len(boundaries) != num_buckets - 1:
+            logging.warning(
+                f"pair_bucket: fid={fid} expects {num_buckets-1} cuts, "
+                f"got {len(boundaries)}, skipping")
+            continue
+        paired.append((int_idx, dense_offset, dense_length, list(boundaries)))
+
+    logging.info(
+        f"pair_bucket: loaded {len(paired)} fids from {boundaries_path} "
+        f"(fids={[i[0] for i in paired]}, num_buckets={num_buckets}, "
+        f"source={bdata.get('source', 'demo')})"
+    )
+    return paired, num_buckets
 
 
 def build_model(
@@ -262,11 +317,13 @@ def build_model(
         dataset.item_int_vocab_sizes,
     )
 
-    paired_user_fid_info = _detect_paired_user_fid_info(dataset)
-    logging.info(
-        f"Pairwise user fids detected: {len(paired_user_fid_info)} "
-        f"(int_idx list: {[p[0] for p in paired_user_fid_info]})"
-    )
+    # Boundaries: must come from the SAME file used at training time. Priority:
+    # (1) pair_boundaries_refreshed.json (saved by training run if --pair_bucket_refresh
+    # was on — bundle this file with infer code when packaging), (2) pair_boundaries.json
+    # (the demo fallback bundled with code). If neither exists, pair-bucket fusion
+    # is disabled (state_dict load will fail if the ckpt has pair_bucket_modules.*).
+    boundaries_path = _resolve_boundaries_path(None)
+    paired_bucket_info, _ = _build_paired_bucket_info(dataset, boundaries_path)
 
     # Filter model_cfg by the actual PCVRHyFormer.__init__ signature so that
     # newer config keys (added in later code revisions) don't blow up when the
@@ -280,14 +337,14 @@ def build_model(
             f"Dropping cfg keys not accepted by current PCVRHyFormer.__init__: {dropped}")
 
     extra_kwargs: Dict[str, Any] = {}
-    if "paired_user_fid_info" in accepted:
-        extra_kwargs["paired_user_fid_info"] = paired_user_fid_info
-    elif paired_user_fid_info:
+    if "paired_bucket_info" in accepted:
+        extra_kwargs["paired_bucket_info"] = paired_bucket_info
+    elif paired_bucket_info:
         raise RuntimeError(
-            f"Detected {len(paired_user_fid_info)} pairwise user fids in schema, "
+            f"Loaded {len(paired_bucket_info)} paired bucket fids from boundaries JSON, "
             "but the current model.py's PCVRHyFormer.__init__ does not accept "
-            "'paired_user_fid_info'. The checkpoint contains pair_film_modules.* "
-            "weights that cannot be loaded. Use a model.py that supports pair-FiLM."
+            "'paired_bucket_info'. The checkpoint contains pair_bucket_modules.* "
+            "weights that cannot be loaded. Use a model.py that supports pair-stat-bucket-emb."
         )
 
     logging.info(f"Building PCVRHyFormer with cfg: {filtered_cfg}")
