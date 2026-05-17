@@ -56,7 +56,12 @@
       "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 105705 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-105705.json)",
       "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"823model_compile\" --out model-823-compile.json)",
       "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 105754 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-105754.json)",
-      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 117575 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)"
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 117575 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
+      "Bash(taac2026 model *)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"823model_bucket_dense_embed\" --out model-list.json)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval create --model-name \"823model_bucket_dense_embed\" --file-dir code/baseline_pair_stat_bucket_emb --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-create.json)",
+      "Bash(python3 -m py_compile infer.py)",
+      "Bash(rm -rf __pycache__)"
     ],
     "additionalDirectories": [
       "/Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/eda_pair_stats/__pycache__"
