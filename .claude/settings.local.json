@@ -48,7 +48,15 @@
       "Bash(chmod +x ./code/eda_pair_stats/run.sh)",
       "Bash(python3 -m py_compile ./code/eda_pair_stats/eda.py ./code/eda_pair_stats/dataset.py)",
       "Bash(rm -rf ./code/eda_pair_stats/__pycache__)",
-      "Bash(awk -F',' 'NR<=3 {print substr\\($0, 1, 400\\)}' demo_1000.csv)"
+      "Bash(awk -F',' 'NR<=3 {print substr\\($0, 1, 400\\)}' demo_1000.csv)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --page-size 30 --out eval-list-latest.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 105649 --logs --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-105649.json)",
+      "Bash(find ~ -maxdepth 6 -name \"taac2026.mjs\" -path \"*/bin/*\" 2>/dev/null | head -3)",
+      "Read(//Users/mingjie.zhu22/**)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 105705 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-105705.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"823model_compile\" --out model-823-compile.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 105754 --logs --code --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-105754.json)",
+      "Bash(node /Users/mingjie.zhu22/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 117575 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)"
     ],
     "additionalDirectories": [
       "/Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/eda_pair_stats/__pycache__"
