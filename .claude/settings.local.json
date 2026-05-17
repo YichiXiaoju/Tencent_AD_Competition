@@ -41,7 +41,17 @@
       "Bash(echo \"exit=$?\")",
       "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d, indent=2, ensure_ascii=False\\)[:3000]\\)\")",
       "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 117575 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
-      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs logs --job 117575 --errors --tail 100 --json --out logs-117575.json)"
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs logs --job 117575 --errors --tail 100 --json --out logs-117575.json)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs eval scrape --task-id 103972 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --out eval-scrape-103972.json)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs model list --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --search \"823model_pairwise\" --out model-823-pairwise.json)",
+      "Bash(node ~/.claude/skills/TAAC2026-CLI/bin/taac2026.mjs scrape --all --job-internal-id 116158 --cookie-file outputs/taiji-output/secrets/taiji-cookie.txt --direct)",
+      "Bash(chmod +x ./code/eda_pair_stats/run.sh)",
+      "Bash(python3 -m py_compile ./code/eda_pair_stats/eda.py ./code/eda_pair_stats/dataset.py)",
+      "Bash(rm -rf ./code/eda_pair_stats/__pycache__)",
+      "Bash(awk -F',' 'NR<=3 {print substr\\($0, 1, 400\\)}' demo_1000.csv)"
+    ],
+    "additionalDirectories": [
+      "/Users/mingjie.zhu22/SynologyDrive/0.2025_Year4/Tencent_AD_Competition/code/eda_pair_stats/__pycache__"
     ]
   }
 }
