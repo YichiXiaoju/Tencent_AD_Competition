@@ -1,4 +1,6 @@
-# Tencent AD Competition
+# Tencent AD Competition（中文说明）
+
+[English README](README.md)
 
 广告转化率预估（PCVR）实验仓库。输入用户/广告静态特征与多域行为序列，输出转化概率。
 
